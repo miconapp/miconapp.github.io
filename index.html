@@ -2662,6 +2662,7 @@ try {
   const target=event.target;
   playlistIsPlaying=!!(window.__miconPlaylistActive&&currentIndex>=0&&!target.paused&&!target.ended);
   render();
+ window.dispatchEvent(new Event('micon-playlist-ui-ready'));
  },true);
  ['pause','ended'].forEach(type=>document.addEventListener(type,event=>{
   if(!isMainPlaylistVideoEvent(event))return;
@@ -2754,89 +2755,54 @@ try {
   return new File(chunks,name,{type:mime,lastModified:Date.now()});
  }
 
- async function openPlaylistPicker(){
-  /* Pilihan pertama: pemilih dokumen standar FreeWebToApk. Tidak digantungkan
-     pada global penanda APK karena beberapa build hanya mengekspos API picker. */
-  if(mobile&&typeof window.showOpenFilePicker==='function'){
-   try{
-    const handles=await window.showOpenFilePicker({
-     multiple:true,
-     types:[{description:'File MP3 dan MP4',accept:{
-      'audio/mpeg':['.mp3'],
-      'video/mp4':['.mp4'],
-      'video/x-m4v':['.m4v'],
-      'video/webm':['.webm'],
-      'video/quicktime':['.mov'],
-      'video/3gpp':['.3gp']
-     }}]
-    });
-    const picked=[];
-    for(const handle of handles||[]){
-     const file=await handle.getFile();
-     const originalName=typeof handle.name==='string'&&handle.name.trim()?handle.name:file.name;
-     picked.push({file,displayName:originalName||'Video tanpa nama'});
-    }
-    if(picked.length)importFiles(picked);
-    return;
-   }catch(error){
-    if(error&&error.name==='AbortError')return;
-    console.error('MicOn: pemilih dokumen standar gagal:',error);
-    /* Lanjut ke native SAF bila build mengaktifkannya. */
-   }
+ function openMobilePlaylistMenu(){
+  if(!mobile){openPlaylistFiles();return;}
+  let menu=document.getElementById('micon-mobile-playlist-picker-menu');
+  if(!menu){
+   menu=document.createElement('div');menu.id='micon-mobile-playlist-picker-menu';
+   menu.innerHTML='<div class="micon-picker-backdrop" data-close="1"></div><section class="micon-picker-sheet" role="dialog" aria-modal="true" aria-label="Tambah Playlist"><div class="micon-picker-title">Tambah Playlist</div><button type="button" data-action="folder-upload">📁 <span>Unggah Folder</span></button><button type="button" data-action="file-upload">📄 <span>Upload File</span></button><button type="button" data-action="master-folder">🗂️ <span>Pemilihan Folder</span></button><button type="button" class="micon-picker-cancel" data-close="1">Batal</button></section>';
+   document.body.appendChild(menu);
+   menu.addEventListener('click',async event=>{
+    if(event.target.closest('[data-close]')){menu.classList.remove('open');return;}
+    const action=event.target.closest('[data-action]')?.dataset.action;if(!action)return;
+    menu.classList.remove('open');
+    if(action==='file-upload')openPlaylistFiles();
+    else if(action==='folder-upload')openPlaylistFolderImport();
+    else if(action==='master-folder')await chooseMasterFolder();
+   });
   }
-
-  /* Alternatif native FreeWebToApk. pickFile memberikan properti name langsung
-     dari Android. API ini memilih satu file tiap panggilan, maka pemilih dibuka
-     kembali sampai pengguna menekan Batal untuk menyelesaikan batch playlist. */
+  menu.classList.add('open');
+ }
+ function openPlaylistFiles(){
+  if(mobile&&typeof window.showOpenFilePicker==='function'){
+   window.showOpenFilePicker({multiple:true,types:[{description:'File MP3 dan MP4',accept:{'audio/mpeg':['.mp3'],'video/mp4':['.mp4'],'video/x-m4v':['.m4v'],'video/webm':['.webm'],'video/quicktime':['.mov'],'video/3gpp':['.3gp']}}]}).then(async handles=>{
+    const picked=[];for(const handle of handles||[]){const file=await handle.getFile();picked.push({file,displayName:handle.name||file.name});}if(picked.length)importFiles(picked);
+   }).catch(error=>{if(error?.name!=='AbortError'){console.warn('MicOn file picker:',error);picker.click();}});return;
+  }
   const fs=window.WebToApkFS;
   if(mobile&&fs&&typeof fs.pickFile==='function'&&typeof fs.readBytes==='function'){
-   if(typeof fs.isAvailable==='function'&&!fs.isAvailable()){
-    alert('Akses file native belum aktif pada APK ini. Saat membuat APK, aktifkan Native Folder Access (SAF), lalu buat ulang APK.');
-    return;
-   }
-   const picked=[];
-   let firstError=null;
-   while(true){
-    let selection;
-    try{selection=await fs.pickFile('*/*');}
-    catch(error){firstError=error;break;}
-    if(!selection||!selection.ok){
-     if(selection&&selection.error==='cancelled')break;
-     if(selection&&selection.error==='busy')break;
-     if(!picked.length)firstError=new Error(selection&&selection.error||'Pemilih file native tidak tersedia.');
-     break;
-    }
-    try{
-     const name=String(selection.name||'').trim();
-     if(!/\.(mp3|mp4|m4v|webm|mov|3gp)$/i.test(name)){
-      throw new Error('Pilih file MP3 atau video yang didukung: '+(name||'tanpa nama')) ;
-     }
-     const file=await fileFromWebToApkFS(selection,fs);
-     picked.push({file,displayName:name});
-    }catch(error){
-     firstError=error;
-     if(typeof fs.releaseFile==='function'&&selection.uri)try{fs.releaseFile(selection.uri);}catch(_){}
-     break;
-    }
-    if(typeof fs.releaseFile==='function'&&selection.uri)try{fs.releaseFile(selection.uri);}catch(_){}
-   }
-   if(picked.length){importFiles(picked);return;}
-   if(firstError){
-    console.error('MicOn: impor file native gagal:',firstError);
-    alert('Impor video Android gagal: '+(firstError.message||firstError));
-   }
-   return;
-  }
-
-  /* Jangan diam-diam memakai input file di APK yang menyediakan bridge tetapi
-     tidak menyediakan picker bernama asli: itulah jalur nama angka sebelumnya. */
-  const isNativeApp=!!(window.WebToApk||window.AppMint||window.Capacitor||/; wv\)/i.test(navigator.userAgent||''));
-  if(mobile&&isNativeApp){
-   alert('APK ini belum menyediakan pemilih dokumen Android. Aktifkan Native Folder Access (SAF) pada pengaturan pembuat APK dan buat ulang APK.');
-   return;
+   (async()=>{const picked=[];let firstError=null;while(true){let selection;try{selection=await fs.pickFile('*/*');}catch(error){firstError=error;break;}
+    if(!selection||!selection.ok){if(selection?.error==='cancelled'||selection?.error==='busy')break;if(!picked.length)firstError=new Error(selection?.error||'Pemilih file tidak tersedia.');break;}
+    try{const name=String(selection.name||'').trim();if(!/\.(mp3|mp4|m4v|webm|mov|3gp)$/i.test(name))throw new Error('Pilih file MP3 atau video yang didukung.');picked.push({file:await fileFromWebToApkFS(selection,fs),displayName:name});}
+    catch(error){firstError=error;break;}finally{if(typeof fs.releaseFile==='function'&&selection.uri)try{fs.releaseFile(selection.uri);}catch(_){}}
+   }if(picked.length)importFiles(picked);else if(firstError)alert('Impor file gagal: '+(firstError.message||firstError));})();return;
   }
   picker.click();
  }
+ async function openPlaylistFolderImport(){
+  if(typeof window.showDirectoryPicker==='function'){
+   try{const folder=await window.showDirectoryPicker({id:'micon-playlist-upload-folder',mode:'read'});const permission=await folder.requestPermission({mode:'read'});if(permission!=='granted')throw new Error('Izin membaca folder belum diberikan.');
+    const picked=[];for await(const entry of folder.values()){if(entry.kind!=='file'||!/\.(mp3|mp4|m4v|webm|mov|3gp)$/i.test(entry.name))continue;const file=await entry.getFile();picked.push({file,displayName:entry.name});}
+    picked.sort((a,b)=>a.displayName.localeCompare(b.displayName,undefined,{numeric:true,sensitivity:'base'}));if(picked.length)importFiles(picked);else msg('Folder belum berisi file MP3/MP4 yang didukung.',true);return;
+   }catch(error){if(error?.name==='AbortError')return;console.warn('MicOn folder picker:',error);}
+  }
+  let input=document.getElementById('micon-playlist-folder-input');
+  if(!input){input=document.createElement('input');input.type='file';input.id='micon-playlist-folder-input';input.multiple=true;input.setAttribute('webkitdirectory','');input.setAttribute('directory','');input.accept='.mp3,.mp4,.m4v,.webm,.mov,.3gp';input.hidden=true;document.body.appendChild(input);
+   input.addEventListener('change',()=>{const files=Array.from(input.files||[]).filter(file=>/\.(mp3|mp4|m4v|webm|mov|3gp)$/i.test(file.name));if(files.length)importFiles(files);else msg('Folder belum berisi file MP3/MP4 yang didukung.',true);input.value='';});
+  }input.click();
+ }
+ async function openPlaylistPicker(){openMobilePlaylistMenu();}
+
 
  /* Semua file yang dipilih lewat kotak "Tekan untuk pilih MP3 atau MP4"
     masuk ke playlist melalui mesin importFiles yang sama dengan tombol
@@ -2855,7 +2821,7 @@ try {
  window.MicOnChoosePlaylistFolder=openPlaylistPicker;
  addButton.addEventListener('click',event=>{
   event.preventDefault();
-  openPlaylistPicker();
+  if(mobile)openMobilePlaylistMenu();else openPlaylistFiles();
  });
  picker.addEventListener('change',()=>{
   const files=Array.from(picker.files||[]);
@@ -3373,7 +3339,21 @@ import { getFirestore, doc, getDoc, onSnapshot } from "https://www.gstatic.com/f
       frame.setAttribute('scrolling','no');
       frame.setAttribute('aria-label',name);
       frame.style.cssText='display:block;width:100%;height:100%;min-height:0;max-height:100%;border:0;border-radius:inherit;background:transparent;contain:strict;isolation:isolate;overflow:hidden';
-      frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html, body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:transparent}a{display:block;width:100%;height:100%;overflow:hidden}img{display:block;width:100%;height:100%;margin:0;padding:0;border:0;object-fit:'+imageFit+';object-position:center;decoding:async}</style></head><body>'+clickMarkup+'<img src="'+imageUrl+'" alt="'+title+'" decoding="async" fetchpriority="low">'+closeLink+'</body></html>';
+      frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html, body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:transparent}a{display:block;width:100%;height:100%;overflow:hidden}img{display:block;width:100%;height:100%;margin:0;padding:0;border:0;object-fit:'+imageFit+';object-position:center;decoding:async}</style>
+<style id="micon-mobile-playlist-picker-menu-style">
+@media(max-width:760px){
+ #micon-mobile-playlist-picker-menu{display:none;position:fixed;inset:0;z-index:40000}
+ #micon-mobile-playlist-picker-menu.open{display:block}
+ #micon-mobile-playlist-picker-menu .micon-picker-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.58)}
+ #micon-mobile-playlist-picker-menu .micon-picker-sheet{position:absolute;left:14px;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));padding:16px;border:1px solid #29456f;border-radius:20px;background:#102448;color:#fff;box-shadow:0 18px 55px rgba(0,0,0,.4)}
+ #micon-mobile-playlist-picker-menu .micon-picker-title{padding:3px 4px 13px;font:800 15px system-ui;text-align:center}
+ #micon-mobile-playlist-picker-menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;margin:7px 0;padding:0 15px;border:1px solid #29456f;border-radius:13px;background:#18345e;color:#fff;text-align:left;font:600 14px system-ui}
+ #micon-mobile-playlist-picker-menu button span{flex:1}
+ #micon-mobile-playlist-picker-menu button.micon-picker-cancel{justify-content:center;background:transparent;border-color:transparent;color:#c7d5eb}
+}
+@media(min-width:761px){#micon-mobile-playlist-picker-menu{display:none!important}}
+</style>
+</head><body>'+clickMarkup+'<img src="'+imageUrl+'" alt="'+title+'" decoding="async" fetchpriority="low">'+closeLink+'</body></html>';
       banner.replaceChildren(frame);
       banner.title=name;
     };
@@ -4405,6 +4385,18 @@ import { getFirestore, doc, getDoc, onSnapshot } from "https://www.gstatic.com/f
   const apply=()=>{if(!window.matchMedia('(min-width:761px)').matches)return;const button=document.getElementById('clearBtn');if(button)button.disabled=false;};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});else apply();
   const observer=new MutationObserver(apply);observer.observe(document.getElementById('mainContent')||document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled']});
+})();
+</script>
+
+<style id="micon-mobile-dashboard-first-render-style">
+@media(max-width:760px){html.micon-mobile-dashboard-starting #mainContent{visibility:hidden!important}}
+</style>
+<script id="micon-mobile-dashboard-first-render-gate">
+(function(){if(!window.matchMedia('(max-width:760px)').matches)return;const root=document.documentElement;root.classList.add('micon-mobile-dashboard-starting');let domReady=document.readyState!=='loading',playlistReady=false,released=false;
+function release(){if(released||!domReady||!playlistReady)return;released=true;requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('micon-mobile-dashboard-starting')));}
+if(!domReady)document.addEventListener('DOMContentLoaded',()=>{domReady=true;release();},{once:true});
+window.addEventListener('micon-playlist-ui-ready',()=>{playlistReady=true;release();},{once:true});
+setTimeout(()=>{if(!released){released=true;root.classList.remove('micon-mobile-dashboard-starting');}},12000);
 })();
 </script>
 </body>
