@@ -2760,7 +2760,7 @@ try {
   let menu=document.getElementById('micon-mobile-playlist-picker-menu');
   if(!menu){
    menu=document.createElement('div');menu.id='micon-mobile-playlist-picker-menu';
-   menu.innerHTML='<div class="micon-picker-backdrop" data-close="1"></div><section class="micon-picker-sheet" role="dialog" aria-modal="true" aria-label="Tambah Playlist"><div class="micon-picker-title">Tambah Playlist</div><button type="button" data-action="file-upload">📄 <span>Upload</span></button><button type="button" data-action="folder-upload">📁 <span>Unggah Folder</span></button><button type="button" class="micon-picker-cancel" data-close="1">Batal</button></section>';
+   menu.innerHTML='<div class="micon-picker-backdrop" data-close="1"></div><section class="micon-picker-sheet" role="dialog" aria-modal="true" aria-label="Tambah Playlist"><div class="micon-picker-title">Tambah Playlist</div><button type="button" data-action="file-upload">📄 <span>Upload File</span></button><button type="button" data-action="folder-upload">📁 <span>Unggah Folder</span></button><button type="button" class="micon-picker-cancel" data-close="1">Batal</button></section>';
    document.body.appendChild(menu);
    menu.addEventListener('click',async event=>{
     if(event.target.closest('[data-close]')){menu.classList.remove('open');return;}
@@ -2818,6 +2818,19 @@ try {
  },true);
 
  window.MicOnChoosePlaylistFolder=openPlaylistPicker;
+
+ /* Di mobile, tombol Upload utama dan area upload video membuka popup pilihan
+    yang sama seperti tombol Tambah Playlist. */
+ document.addEventListener('click',event=>{
+  if(!mobile)return;
+  const uploadTrigger=event.target.closest('[data-upload-video],.upload-dock,#dropZone');
+  if(!uploadTrigger)return;
+  event.preventDefault();
+  event.stopPropagation();
+  event.stopImmediatePropagation();
+  openMobilePlaylistMenu();
+ },true);
+
  addButton.addEventListener('click',event=>{
   event.preventDefault();
   if(mobile)openMobilePlaylistMenu();else openPlaylistFiles();
