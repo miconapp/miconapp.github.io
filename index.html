@@ -656,6 +656,7 @@ header.top .brand .brand-logo{display:block!important;width:auto!important;heigh
  #micon-mobile-playlist-picker-menu .micon-picker-title{padding:3px 4px 13px;font:800 15px system-ui;text-align:center}
  #micon-mobile-playlist-picker-menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;margin:7px 0;padding:0 15px;border:1px solid #29456f;border-radius:13px;background:#18345e;color:#fff;text-align:left;font:600 14px system-ui}
  #micon-mobile-playlist-picker-menu button span{flex:1}
+ #micon-mobile-playlist-picker-menu .micon-picker-icon{display:block;flex:0 0 21px;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
  #micon-mobile-playlist-picker-menu button.micon-picker-cancel{justify-content:center;background:transparent;border-color:transparent;color:#c7d5eb}
 }
 @media(min-width:761px){#micon-mobile-playlist-picker-menu{display:none!important}}
@@ -2802,7 +2803,7 @@ try {
   let menu=document.getElementById('micon-mobile-playlist-picker-menu');
   if(!menu){
    menu=document.createElement('div');menu.id='micon-mobile-playlist-picker-menu';
-   menu.innerHTML='<div class="micon-picker-backdrop" data-close="1"></div><section class="micon-picker-sheet" role="dialog" aria-modal="true" aria-label="Tambah Playlist"><div class="micon-picker-title">Tambah Playlist</div><button type="button" data-action="file-upload">📄 <span>Upload File</span></button><button type="button" data-action="folder-upload">📁 <span>Unggah Folder</span></button><button type="button" class="micon-picker-cancel" data-close="1">Batal</button></section>';
+   menu.innerHTML='<div class="micon-picker-backdrop" data-close="1"></div><section class="micon-picker-sheet" role="dialog" aria-modal="true" aria-label="Tambah Playlist"><div class="micon-picker-title">Tambah Playlist</div><button type="button" data-action="file-upload"><svg class="micon-picker-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span>Upload File</span></button><button type="button" data-action="folder-upload"><svg class="micon-picker-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 9h18"/></svg><span>Unggah Folder</span></button><button type="button" class="micon-picker-cancel" data-close="1">Batal</button></section>';
    document.body.appendChild(menu);
    menu.addEventListener('click',async event=>{
     if(event.target.closest('[data-close]')){menu.classList.remove('open');return;}
