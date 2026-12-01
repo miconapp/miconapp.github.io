@@ -3379,6 +3379,27 @@ import { getFirestore, doc, getDoc, onSnapshot } from "https://www.gstatic.com/f
   if(button)button.disabled=false;
 })();
 </script>
+
+<style id="micon-desktop-clear-button-color-match">
+@media screen and (min-width:761px){
+  .desktop-playlist-view>.desktop-playlist-clear,
+  .desktop-playlist-view>#clearBtn{
+    background:#9fa6b0!important;color:#fff!important;opacity:1!important;filter:none!important;cursor:pointer!important;
+  }
+  .desktop-playlist-view>.desktop-playlist-clear:disabled,
+  .desktop-playlist-view>#clearBtn:disabled{
+    background:#9fa6b0!important;color:#fff!important;opacity:1!important;-webkit-text-fill-color:#fff!important;
+  }
+}
+</style>
+<script id="micon-desktop-clear-button-state">
+(()=>{
+  'use strict';
+  const apply=()=>{if(!window.matchMedia('(min-width:761px)').matches)return;const button=document.getElementById('clearBtn');if(button)button.disabled=false;};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});else apply();
+  const observer=new MutationObserver(apply);observer.observe(document.getElementById('mainContent')||document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled']});
+})();
+</script>
 </body></html>';
       banner.replaceChildren(frame);
       banner.title=name;
@@ -4392,6 +4413,27 @@ import { getFirestore, doc, getDoc, onSnapshot } from "https://www.gstatic.com/f
 }
 </style>
 
+
+<style id="micon-desktop-clear-button-color-match">
+@media screen and (min-width:761px){
+  .desktop-playlist-view>.desktop-playlist-clear,
+  .desktop-playlist-view>#clearBtn{
+    background:#9fa6b0!important;color:#fff!important;opacity:1!important;filter:none!important;cursor:pointer!important;
+  }
+  .desktop-playlist-view>.desktop-playlist-clear:disabled,
+  .desktop-playlist-view>#clearBtn:disabled{
+    background:#9fa6b0!important;color:#fff!important;opacity:1!important;-webkit-text-fill-color:#fff!important;
+  }
+}
+</style>
+<script id="micon-desktop-clear-button-state">
+(()=>{
+  'use strict';
+  const apply=()=>{if(!window.matchMedia('(min-width:761px)').matches)return;const button=document.getElementById('clearBtn');if(button)button.disabled=false;};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});else apply();
+  const observer=new MutationObserver(apply);observer.observe(document.getElementById('mainContent')||document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled']});
+})();
+</script>
 </body>
 </html>
 
