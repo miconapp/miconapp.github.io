@@ -1485,7 +1485,7 @@ async function clearVideo(){
  $('fileName').textContent='Belum ada file dipilih';
  $('fileSize').textContent='Pilih file MP3 atau MP4 dari perangkat';
  $('fileStatus').textContent='Menunggu file';
- $('clearBtn').disabled=true;$('playBtn').disabled=true;
+ $('clearBtn').disabled=window.matchMedia('(max-width:760px)').matches;$('playBtn').disabled=true;
  $('playBtn').textContent='▶ Putar video';
  $('duration').textContent='00:00';$('currentTime').textContent='00:00';
  $('progressBar').style.width='0%';$('alert').className='alert';
@@ -3370,7 +3370,16 @@ import { getFirestore, doc, getDoc, onSnapshot } from "https://www.gstatic.com/f
       frame.setAttribute('scrolling','no');
       frame.setAttribute('aria-label',name);
       frame.style.cssText='display:block;width:100%;height:100%;min-height:0;max-height:100%;border:0;border-radius:inherit;background:transparent;contain:strict;isolation:isolate;overflow:hidden';
-      frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html, body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:transparent}a{display:block;width:100%;height:100%;overflow:hidden}img{display:block;width:100%;height:100%;margin:0;padding:0;border:0;object-fit:'+imageFit+';object-position:center;decoding:async}</style></head><body>'+clickMarkup+'<img src="'+imageUrl+'" alt="'+title+'" decoding="async" fetchpriority="low">'+closeLink+'</body></html>';
+      frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html, body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:transparent}a{display:block;width:100%;height:100%;overflow:hidden}img{display:block;width:100%;height:100%;margin:0;padding:0;border:0;object-fit:'+imageFit+';object-position:center;decoding:async}</style></head><body>'+clickMarkup+'<img src="'+imageUrl+'" alt="'+title+'" decoding="async" fetchpriority="low">'+closeLink+'
+<script id="micon-desktop-clear-button-enabled">
+(function(){
+  'use strict';
+  if(!window.matchMedia('(min-width:761px)').matches)return;
+  const button=document.getElementById('clearBtn');
+  if(button)button.disabled=false;
+})();
+</script>
+</body></html>';
       banner.replaceChildren(frame);
       banner.title=name;
     };
@@ -4171,7 +4180,7 @@ import { getFirestore, doc, getDoc, onSnapshot } from "https://www.gstatic.com/f
       if(name)name.textContent='Belum ada lagu dipilih';
       if(size)size.textContent='File audio akan tampil di sini';
       if(status)status.textContent='Menunggu file';
-      if(clearButton)clearButton.disabled=true;
+      if(clearButton)clearButton.disabled=window.matchMedia('(max-width:760px)').matches;
     }
   });
   document.addEventListener('change',event=>{
