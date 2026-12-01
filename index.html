@@ -3346,12 +3346,15 @@ import { getFirestore, doc, getDoc, onSnapshot } from "https://www.gstatic.com/f
   /* Satu listener Banner Gambar Firestore dipakai bersama oleh banner Beranda
      dan banner pada layar kunci langganan. Tidak ada koleksi atau listener duplikat. */
   function connectBannerGambar(){
-    const homeBanner=document.querySelector('.mobile-ad-banner');
-    const desktopBanner=document.getElementById('micon-desktop-ad-banner');
-    if(homeBanner){homeBanner.classList.remove('is-configured');homeBanner.replaceChildren();}
-    if(desktopBanner){desktopBanner.classList.remove('is-configured');desktopBanner.replaceChildren();}
+    /* Elemen banner dibuat dinamis oleh layout desktop/mobile. Jangan simpan
+       referensi null saat modul iklan berjalan sebelum layout selesai dibuat. */
     if(!db)db=getFirestore(getApp());
     let latestBannerConfig=null;
+    const getBannerTargets=()=>({
+      home:document.querySelector('.mobile-ad-banner'),
+      desktop:document.getElementById('micon-desktop-ad-banner'),
+      gate:document.getElementById('micon-gate-banner')
+    });
     const escapeAttribute=value=>String(value||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 
     const renderBannerTarget=(banner,config)=>{
@@ -3393,26 +3396,30 @@ import { getFirestore, doc, getDoc, onSnapshot } from "https://www.gstatic.com/f
       frame.setAttribute('scrolling','no');
       frame.setAttribute('aria-label',name);
       frame.style.cssText='display:block;width:100%;height:100%;min-height:0;max-height:100%;border:0;border-radius:inherit;background:transparent;contain:strict;isolation:isolate;overflow:hidden';
-      frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html, body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:transparent}a{display:block;width:100%;height:100%;overflow:hidden}img{display:block;width:100%;height:100%;margin:0;padding:0;border:0;object-fit:'+imageFit+';object-position:center;decoding:async}</style>
-
-</head><body>'+clickMarkup+'<img src="'+imageUrl+'" alt="'+title+'" decoding="async" fetchpriority="low">'+closeLink+'</body></html>';
+      frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html, body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:transparent}a{display:block;width:100%;height:100%;overflow:hidden}img{display:block;width:100%;height:100%;margin:0;padding:0;border:0;object-fit:'+imageFit+';object-position:center;decoding:async}</style>\n\n</head><body>'+clickMarkup+'<img src="'+imageUrl+'" alt="'+title+'" decoding="async" fetchpriority="low">'+closeLink+'</body></html>';
       banner.replaceChildren(frame);
       banner.title=name;
     };
 
-    // Dipanggil saat elemen layar kunci dibuat setelah listener mendapat snapshot awal.
-    window.MicOnRefreshSubscriptionBanner=()=>{
-      const gateBanner=document.getElementById('micon-gate-banner');
-      if(gateBanner&&latestBannerConfig)renderBannerTarget(gateBanner,latestBannerConfig);
+    const renderAllBannerTargets=()=>{
+      if(!latestBannerConfig)return;
+      const targets=getBannerTargets();
+      renderBannerTarget(targets.home,latestBannerConfig);
+      renderBannerTarget(targets.desktop,latestBannerConfig);
+      renderBannerTarget(targets.gate,latestBannerConfig);
     };
+    // Dipanggil saat elemen layar kunci dibuat setelah listener mendapat snapshot awal.
+    window.MicOnRefreshSubscriptionBanner=renderAllBannerTargets;
 
     onSnapshot(doc(db,"PengaturanIklan","MicOn"),snapshot=>{
       const root=snapshot.exists()?snapshot.data():{};
       latestBannerConfig=root.banner||{};
-      renderBannerTarget(homeBanner,latestBannerConfig);
-      renderBannerTarget(desktopBanner,latestBannerConfig);
-      renderBannerTarget(document.getElementById('micon-gate-banner'),latestBannerConfig);
+      renderAllBannerTargets();
     },error=>console.warn("MicOn Banner Gambar config could not be loaded:",error));
+    // Layout mobile dan desktop menambahkan banner secara dinamis setelah modul
+    // ini berjalan. Amati penambahan elemen agar banner langsung dipasang.
+    const bannerObserver=new MutationObserver(()=>renderAllBannerTargets());
+    bannerObserver.observe(document.body,{childList:true,subtree:true});
   }
   try{connectBannerGambar();}catch(error){console.warn("MicOn Banner Gambar could not be initialized:",error);}
 
