@@ -4557,3 +4557,158 @@ import { getFirestore, doc, getDoc, onSnapshot } from "https://www.gstatic.com/f
 }
 </style>
 
+
+
+<style id="micon-desktop-reference-adjustment-20261201">
+@media (min-width:761px){
+  /* Susunan desktop mengikuti foto referensi; aturan mobile tidak disentuh. */
+  #mainContent>.home-layout{
+    grid-template-columns:minmax(0,1.53fr) minmax(390px,1fr)!important;
+    column-gap:20px!important;
+  }
+  #mainContent>.home-layout>.home-preview-column{
+    padding-top:23px!important;
+  }
+  #mainContent>.home-layout>.home-preview-column #videoStage{
+    aspect-ratio:16/9!important;
+    border-radius:20px!important;
+    background:#f8fafc!important;
+  }
+  .desktop-playlist-view{
+    margin-top:20px!important;
+    gap:0!important;
+    border-top:0!important;
+  }
+  .desktop-playlist-view>.desktop-playlist-add,
+  .desktop-playlist-view>.desktop-playlist-clear{
+    display:flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    box-sizing:border-box!important;
+    width:100%!important;
+    height:40px!important;
+    min-height:40px!important;
+    margin:0 0 8px!important;
+    padding:0 12px!important;
+    border:0!important;
+    border-radius:11px!important;
+    background:#9fa6b0!important;
+    color:#fff!important;
+    font:700 11px/1 system-ui,-apple-system,"Segoe UI",sans-serif!important;
+    cursor:pointer!important;
+  }
+  .desktop-playlist-view>.desktop-playlist-heading{
+    order:2!important;
+    display:block!important;
+    width:100%!important;
+    min-height:35px!important;
+    margin:4px 0 0!important;
+    padding:6px 8px!important;
+    border-top:1px solid #dbe3ef!important;
+    border-bottom:1px solid #dbe3ef!important;
+    text-align:left!important;
+    color:#111!important;
+    font:400 14px/1.5 Arial,system-ui,sans-serif!important;
+  }
+  .desktop-playlist-view>.desktop-playlist-add{order:0!important}
+  .desktop-playlist-view>.desktop-playlist-clear{order:1!important}
+  .desktop-playlist-view>.desktop-playlist-list{order:3!important}
+
+  .desktop-transpose-heading{
+    height:27px!important;
+    font:400 14px/1 Arial,system-ui,sans-serif!important;
+  }
+  .desktop-transpose-view{
+    gap:12px!important;
+    padding:9px 22px 18px 15px!important;
+  }
+  .desktop-transpose-view #dropZone,
+  .desktop-transpose-view .desktop-youtube-url-wrap{
+    height:40px!important;min-height:40px!important;flex-basis:40px!important;
+    border-radius:14px!important;
+  }
+  .desktop-transpose-view .filemeta{
+    min-height:50px!important;flex-basis:50px!important;
+    border-radius:14px!important;
+  }
+  .desktop-transpose-view .noteBox{
+    height:112px!important;min-height:112px!important;flex-basis:112px!important;
+    margin:0!important;border-radius:17px!important;
+  }
+  .desktop-transpose-view .stepper{
+    display:grid!important;
+    position:relative!important;
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    gap:12px!important;
+    height:120px!important;
+    min-height:120px!important;
+    margin:6px 4px 0!important;
+  }
+  .desktop-transpose-view .stepper .step{
+    display:flex!important;align-items:center!important;justify-content:center!important;
+    width:100%!important;height:120px!important;min-height:120px!important;
+    border:0!important;border-radius:30px!important;
+    background:#aeb5c1!important;color:#fff!important;
+    font:800 34px/1 system-ui,-apple-system,"Segoe UI",sans-serif!important;
+  }
+  .desktop-transpose-view .stepper .range{
+    display:block!important;position:relative!important;grid-column:2!important;grid-row:1!important;
+    z-index:2!important;width:100%!important;height:120px!important;margin:0!important;
+    opacity:0!important;cursor:pointer!important;
+  }
+  .desktop-transpose-view .desktop-pitch-current{
+    display:flex!important;position:relative!important;z-index:1!important;
+    align-items:center!important;justify-content:center!important;
+    grid-column:2!important;grid-row:1!important;
+    width:100%!important;height:120px!important;border-radius:30px!important;
+    background:#aeb5c1!important;color:#fff!important;
+    font:800 34px/1 system-ui,-apple-system,"Segoe UI",sans-serif!important;
+    pointer-events:none!important;
+  }
+  .desktop-transpose-view .rangeLabels{display:none!important}
+  .desktop-transpose-view .row{display:none!important}
+  .desktop-transpose-view .desktop-ad-banner,
+  .desktop-transpose-view #micon-desktop-ad-banner{
+    height:90px!important;min-height:90px!important;max-height:90px!important;
+    flex-basis:90px!important;margin:18px 0 0!important;border-radius:17px!important;
+  }
+}
+@media(max-width:760px){
+  .desktop-playlist-clear,.desktop-pitch-current{display:none!important}
+}
+</style>
+<script id="micon-desktop-reference-adjustment-20261201-js">
+(function(){
+  'use strict';
+  if(!window.matchMedia('(min-width:761px)').matches)return;
+  function applyDesktopReference(){
+    const playlist=document.querySelector('.desktop-playlist-view');
+    const add=playlist&&playlist.querySelector('.desktop-playlist-add');
+    const clear=document.getElementById('clearBtn');
+    const stepper=document.querySelector('.desktop-transpose-view .stepper');
+    const range=document.getElementById('pitchRange');
+    const indicator=document.getElementById('pitchStepIndicator');
+    if(playlist&&add&&clear&&!clear.classList.contains('desktop-playlist-clear')){
+      clear.classList.add('desktop-playlist-clear');
+      add.insertAdjacentElement('afterend',clear);
+    }
+    if(stepper&&range&&indicator&&!stepper.querySelector('.desktop-pitch-current')){
+      const value=document.createElement('span');
+      value.className='desktop-pitch-current';
+      value.setAttribute('aria-hidden','true');
+      value.textContent=range.value||'0';
+      stepper.insertBefore(value,range);
+      const sync=()=>{value.textContent=range.value||'0'};
+      range.addEventListener('input',sync);
+      range.addEventListener('change',sync);
+      document.getElementById('downBtn')?.addEventListener('click',()=>requestAnimationFrame(sync));
+      document.getElementById('upBtn')?.addEventListener('click',()=>requestAnimationFrame(sync));
+    }
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',applyDesktopReference,{once:true});
+  else applyDesktopReference();
+  const observer=new MutationObserver(applyDesktopReference);
+  observer.observe(document.getElementById('mainContent')||document.body,{childList:true,subtree:true});
+  window.addEventListener('beforeunload',()=>observer.disconnect(),{once:true});
+})();
+</script>
