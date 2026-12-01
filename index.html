@@ -11,8 +11,29 @@
 /* Splash hanya ditampilkan oleh index.html saat pembukaan awal aplikasi.
    Setelah tombol Login ditekan, pengaman auth tetap menyembunyikan konten
    sampai Firebase selesai memeriksa sesi, tetapi tanpa memunculkan splash lagi. */
-html.micon-auth-check{background:#fff!important}
-html.micon-auth-check body{visibility:hidden}
+html.micon-auth-check{
+  background:#006bc8 url("https://raw.githubusercontent.com/miconapp/miconapp.github.io/main/src/Splash%20Screen%20desktop.png") center center/cover no-repeat!important;
+}
+/* Cover dipasang pada elemen html, bukan body, agar elemen dock atau kontrol
+   yang memiliki visibility:visible!important tidak bisa menembus saat boot. */
+html.micon-auth-check::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:2147483647;
+  display:block;
+  background:#006bc8 url("https://raw.githubusercontent.com/miconapp/miconapp.github.io/main/src/Splash%20Screen%20desktop.png") center center/cover no-repeat;
+  pointer-events:auto;
+}
+html.micon-auth-check body>*{display:none!important}
+@media(max-width:900px){
+  html.micon-auth-check,
+  html.micon-auth-check::before{
+    background-image:url("https://raw.githubusercontent.com/miconapp/miconapp.github.io/main/src/Splash%20Screen%20mobile.png");
+    background-position:center center;
+    background-size:cover;
+  }
+}
 </style>
 <script>
 document.documentElement.classList.add('micon-auth-check');
