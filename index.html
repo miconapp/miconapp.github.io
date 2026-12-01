@@ -3338,7 +3338,10 @@ import { getFirestore, doc, getDoc, onSnapshot } from "https://www.gstatic.com/f
       if(!banner)return;
       const url=String(config?.url||"").trim();
       const active=config?.enabled===true&&!!url;
-      const allowedPlacement=["home","home-bottom","all"].includes(String(config?.placement||"home"));
+      const placement=String(config?.placement||"home").toLowerCase();
+      const allowedPlacement=banner.id==="micon-desktop-ad-banner"
+        ? ["home","home-bottom","desktop","desktop-bottom","desktop-transpose","all"].includes(placement)
+        : ["home","home-bottom","all"].includes(placement);
       const visible=active&&(banner.id==="micon-gate-banner"||allowedPlacement);
       banner.classList.toggle('is-configured',visible);
       if(!visible){
@@ -3370,37 +3373,7 @@ import { getFirestore, doc, getDoc, onSnapshot } from "https://www.gstatic.com/f
       frame.setAttribute('scrolling','no');
       frame.setAttribute('aria-label',name);
       frame.style.cssText='display:block;width:100%;height:100%;min-height:0;max-height:100%;border:0;border-radius:inherit;background:transparent;contain:strict;isolation:isolate;overflow:hidden';
-      frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html, body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:transparent}a{display:block;width:100%;height:100%;overflow:hidden}img{display:block;width:100%;height:100%;margin:0;padding:0;border:0;object-fit:'+imageFit+';object-position:center;decoding:async}</style></head><body>'+clickMarkup+'<img src="'+imageUrl+'" alt="'+title+'" decoding="async" fetchpriority="low">'+closeLink+'
-<script id="micon-desktop-clear-button-enabled">
-(function(){
-  'use strict';
-  if(!window.matchMedia('(min-width:761px)').matches)return;
-  const button=document.getElementById('clearBtn');
-  if(button)button.disabled=false;
-})();
-</script>
-
-<style id="micon-desktop-clear-button-color-match">
-@media screen and (min-width:761px){
-  .desktop-playlist-view>.desktop-playlist-clear,
-  .desktop-playlist-view>#clearBtn{
-    background:#9fa6b0!important;color:#fff!important;opacity:1!important;filter:none!important;cursor:pointer!important;
-  }
-  .desktop-playlist-view>.desktop-playlist-clear:disabled,
-  .desktop-playlist-view>#clearBtn:disabled{
-    background:#9fa6b0!important;color:#fff!important;opacity:1!important;-webkit-text-fill-color:#fff!important;
-  }
-}
-</style>
-<script id="micon-desktop-clear-button-state">
-(()=>{
-  'use strict';
-  const apply=()=>{if(!window.matchMedia('(min-width:761px)').matches)return;const button=document.getElementById('clearBtn');if(button)button.disabled=false;};
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});else apply();
-  const observer=new MutationObserver(apply);observer.observe(document.getElementById('mainContent')||document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled']});
-})();
-</script>
-</body></html>';
+      frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html, body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:transparent}a{display:block;width:100%;height:100%;overflow:hidden}img{display:block;width:100%;height:100%;margin:0;padding:0;border:0;object-fit:'+imageFit+';object-position:center;decoding:async}</style></head><body>'+clickMarkup+'<img src="'+imageUrl+'" alt="'+title+'" decoding="async" fetchpriority="low">'+closeLink+'</body></html>';
       banner.replaceChildren(frame);
       banner.title=name;
     };
