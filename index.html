@@ -2631,6 +2631,52 @@ try {
   const panel=mobile?makeMobilePanel():makeDesktopPanel();
 
  const playlistThumbnailUrl='https://raw.githubusercontent.com/miconapp/miconapp.github.io/main/src/Logo%20apk.png';
+ const thumbnailCache=new WeakMap();
+ function createLocalVideoThumbnail(file,image){
+  if(!file||!image)return;
+  const cached=thumbnailCache.get(file);
+  if(cached){cached.then(src=>{if(src&&image.isConnected)image.src=src;}).catch(()=>{});return;}
+  const task=new Promise(resolve=>{
+   let objectUrl='';
+   const probe=document.createElement('video');
+   let finished=false;
+   const release=(result)=>{
+    if(finished)return;finished=true;
+    try{probe.pause();probe.removeAttribute('src');probe.load();}catch(_){}
+    if(objectUrl)URL.revokeObjectURL(objectUrl);
+    resolve(result||'');
+   };
+   const capture=()=>{
+    try{
+     if(!probe.videoWidth||!probe.videoHeight){release('');return;}
+     const canvas=document.createElement('canvas');canvas.width=356;canvas.height=200;
+     const context=canvas.getContext('2d');if(!context){release('');return;}
+     const scale=Math.max(canvas.width/probe.videoWidth,canvas.height/probe.videoHeight);
+     const drawW=probe.videoWidth*scale,drawH=probe.videoHeight*scale;
+     context.drawImage(probe,(canvas.width-drawW)/2,(canvas.height-drawH)/2,drawW,drawH);
+     const src=canvas.toDataURL('image/jpeg',0.78);
+     release(src&&src.length>100?src:'');
+    }catch(error){console.debug('Thumbnail lokal tidak dapat dibuat:',error);release('');}
+   };
+   try{
+    objectUrl=URL.createObjectURL(file);
+    probe.muted=true;probe.playsInline=true;probe.preload='auto';
+    probe.addEventListener('loadedmetadata',()=>{
+     try{
+      const duration=Number(probe.duration);
+      probe.currentTime=Number.isFinite(duration)&&duration>1.2?1:0;
+      if(probe.currentTime===0&&probe.readyState>=2)capture();
+     }catch(_){if(probe.readyState>=2)capture();}
+    },{once:true});
+    probe.addEventListener('seeked',capture,{once:true});
+    probe.addEventListener('loadeddata',()=>{if(probe.currentTime===0)capture();},{once:true});
+    probe.addEventListener('error',()=>release(''),{once:true});
+    probe.src=objectUrl;probe.load();
+   }catch(error){console.debug('Thumbnail video lokal tidak tersedia:',error);release('');}
+  });
+  thumbnailCache.set(file,task);
+  task.then(src=>{if(src&&image.isConnected)image.src=src;}).catch(()=>{});
+ }
  function render(){
   list.replaceChildren();
   if(!playlist.length){
@@ -2643,9 +2689,10 @@ try {
    row.className=(mobile?'mobile-playlist-item':'desktop-playlist-item')+(index===currentIndex?' active':'');
    if(mobile){
     const thumb=document.createElement('span');thumb.className='mobile-playlist-thumb';
-    const preview=document.createElement('img');preview.alt='Logo MicOn';preview.loading='lazy';preview.decoding='async';
-    preview.src=playlistThumbnailUrl;
+    const preview=document.createElement('img');preview.alt='Thumbnail '+(entry.displayName||entry.file.name||'video');preview.loading='lazy';preview.decoding='async';
+    preview.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="178" height="100" viewBox="0 0 178 100"><rect width="178" height="100" fill="#203b66"/><path d="M75 34v32l28-16z" fill="#dceaff"/></svg>');
     thumb.append(preview);
+    createLocalVideoThumbnail(entry.file,preview);
     const name=document.createElement('strong');name.className='mobile-playlist-card-name';
     name.textContent=entry.displayName||entry.file.name||'Video tanpa nama';name.title=name.textContent;
     const meta=document.createElement('span');meta.className='mobile-playlist-card-meta';
@@ -2663,58 +2710,7 @@ try {
      image.className='desktop-playlist-thumbnail-image';
      image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="178" height="100" viewBox="0 0 178 100"><rect width="178" height="100" fill="#e8edf4"/><path d="M75 34v32l28-16z" fill="#64748b"/></svg>');
      thumb.appendChild(image);
-     /* Thumbnail dibuat langsung dari file video lokal yang dipilih pengguna.
-        Ambil frame pada sekitar detik pertama agar tidak menangkap frame hitam pembuka. */
-     try{
-      const objectUrl=URL.createObjectURL(entry.file);
-      const probe=document.createElement('video');
-      let thumbnailReleased=false;
-      const releaseThumbnailProbe=()=>{
-       if(thumbnailReleased)return;
-       thumbnailReleased=true;
-       probe.pause();
-       probe.removeAttribute('src');
-       probe.load();
-       URL.revokeObjectURL(objectUrl);
-      };
-      probe.muted=true;probe.playsInline=true;probe.preload='auto';
-      probe.addEventListener('loadedmetadata',()=>{
-       try{
-        const duration=Number(probe.duration);
-        const targetTime=Number.isFinite(duration)&&duration>1.2?1:0;
-        if(targetTime>0){
-         probe.currentTime=targetTime;
-        }else if(probe.readyState>=2){
-         probe.dispatchEvent(new Event('seeked'));
-        }
-       }catch(seekError){
-        console.debug('Pencarian frame thumbnail gagal:',seekError);
-       }
-      },{once:true});
-      const captureLocalThumbnail=()=>{
-       try{
-        if(!probe.videoWidth||!probe.videoHeight)return;
-        const canvas=document.createElement('canvas');
-        canvas.width=356;canvas.height=200;
-        const context=canvas.getContext('2d');
-        if(!context)return;
-        const scale=Math.max(canvas.width/probe.videoWidth,canvas.height/probe.videoHeight);
-        const drawW=probe.videoWidth*scale,drawH=probe.videoHeight*scale;
-        context.drawImage(probe,(canvas.width-drawW)/2,(canvas.height-drawH)/2,drawW,drawH);
-        const generated=canvas.toDataURL('image/jpeg',0.82);
-        if(generated&&generated.length>100)image.src=generated;
-       }catch(thumbnailError){
-        console.debug('Thumbnail lokal tidak dapat dibuat:',thumbnailError);
-       }finally{releaseThumbnailProbe();}
-      };
-      probe.addEventListener('seeked',captureLocalThumbnail,{once:true});
-      probe.addEventListener('loadeddata',()=>{
-       if(probe.currentTime===0)captureLocalThumbnail();
-      },{once:true});
-      probe.addEventListener('error',releaseThumbnailProbe,{once:true});
-      probe.src=objectUrl;
-      probe.load();
-     }catch(thumbnailError){console.debug('Thumbnail video lokal tidak tersedia:',thumbnailError);}
+     createLocalVideoThumbnail(entry.file,image);
     }else{
      thumb.classList.add('desktop-playlist-audio-thumb');
      thumb.textContent='♫';
@@ -2947,10 +2943,18 @@ try {
  }
  async function readMasterFolder(handle){
   const found=[];
-  for await(const entry of handle.values()){
-   if(entry.kind!=='file'||! /\.(mp3|mp4|m4v|webm|mov|3gp)$/i.test(entry.name))continue;
-   const item=await entry.getFile();found.push({file:item,displayName:entry.name});
+  async function walkDirectory(directory,pathPrefix=''){
+   for await(const entry of directory.values()){
+    if(entry.kind==='directory'){
+     await walkDirectory(entry,pathPrefix+entry.name+'/');
+     continue;
+    }
+    if(entry.kind!=='file'||!/\.(mp3|mp4|m4v|webm|mov|3gp)$/i.test(entry.name))continue;
+    const item=await entry.getFile();
+    found.push({file:item,displayName:pathPrefix+entry.name});
+   }
   }
+  await walkDirectory(handle);
   found.sort((a,b)=>a.displayName.localeCompare(b.displayName,undefined,{numeric:true,sensitivity:'base'}));
   if(found.length)importFiles(found);
   else if(!playlist.length)msg('Folder Master belum berisi file MP3 atau MP4 yang didukung.',true);
