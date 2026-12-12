@@ -1042,8 +1042,16 @@ header.top .brand .brand-logo{display:block!important;width:auto!important;heigh
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
-const AUDIO_WORKLET_URL='https://cdn.jsdelivr.net/npm/@soundtouchjs/audio-worklet@2.1.1/.dist/soundtouch-processor.js';
+/* CDN utama + cadangan. File processor sudah memuat inti SoundTouch di dalamnya,
+   jadi browser hanya mengunduh satu file kecil untuk mesin audio. */
+const AUDIO_WORKLET_URLS=[
+ 'https://cdn.jsdelivr.net/npm/@soundtouchjs/audio-worklet@2.1.1/processor',
+ 'https://unpkg.com/@soundtouchjs/audio-worklet@2.1.1/processor',
+ 'https://cdn.jsdelivr.net/npm/@soundtouchjs/audio-worklet@2.1.1/.dist/soundtouch-processor.js',
+ 'https://unpkg.com/@soundtouchjs/audio-worklet@2.1.1/.dist/soundtouch-processor.js'
+];
 let audioContext=null,workletModulePromise=null,audioReadyPromise=Promise.resolve(false),pitch=0;
+let audioWorkletCdnIndex=0;
 let file=null,url=null,video=null,playing=false;
 /* Deteksi shell Android WebView yang dipakai APK MicOn. */
 const isAndroidAppShell=/Android/i.test(navigator.userAgent)&&(/;\s*wv\)/i.test(navigator.userAgent)||/Version\/[\d.]+.*Chrome\//i.test(navigator.userAgent)||window.matchMedia('(display-mode: standalone)').matches);
@@ -1111,7 +1119,7 @@ function setMobileAudioRoute(target,useWorklet){
  if(graph.mobileWorkletRoute===!!useWorklet)return;
  try{
   try{graph.source.disconnect();}catch(_){}
-  try{graph.worklet.disconnect();}catch(_){}
+  if(graph.worklet)try{graph.worklet.disconnect();}catch(_){}
   if(useWorklet){
    graph.source.connect(graph.worklet);
    graph.worklet.connect(graph.gain);
@@ -1236,10 +1244,74 @@ function disconnectVideoAudio(target){
   try{graph.worklet.disconnect();}catch(_){}
   if(graph.gain)try{graph.gain.disconnect();}catch(_){}
   if(graph.limiter)try{graph.limiter.disconnect();}catch(_){}
-  try{graph.worklet.port.close();}catch(_){}
+  if(graph.worklet)try{graph.worklet.port.close();}catch(_){}
   try{delete target.__miconAudioGraph;}catch(_){target.__miconAudioGraph=null;}
  }
  if(target.__miconAudioPipeline==='soundtouch-audioworklet')try{delete target.__miconAudioPipeline;}catch(_){}
+}
+
+/* Jika processor SoundTouch berhenti/error saat runtime, buat ulang node secara
+   otomatis dan coba CDN berikutnya. Jika seluruh CDN gagal, audio video tetap
+   berjalan melalui jalur native agar tidak menjadi bisu. */
+async function recoverSoundTouchProcessor(target,failedWorklet){
+ const graph=target&&target.__miconAudioGraph;
+ if(!graph||graph.worklet!==failedWorklet||graph.__recovering)return;
+ graph.__recoveries=graph.__recoveries||0;
+ if(graph.__recoveries>=2)return;
+ graph.__recovering=true;
+ graph.__recoveries++;
+ try{
+  try{graph.source.disconnect();}catch(_){}
+  try{failedWorklet.disconnect();}catch(_){}
+  try{failedWorklet.port.close();}catch(_){}
+  workletModulePromise=null;
+  const cdnStart=Math.min(AUDIO_WORKLET_URLS.length-1,Math.max(1,audioWorkletCdnIndex+1));
+  audioWorkletCdnIndex=cdnStart;
+  let loaded=false,lastError=null;
+  for(let i=cdnStart;i<AUDIO_WORKLET_URLS.length;i++){
+   try{
+    const baseUrl=AUDIO_WORKLET_URLS[i];
+    await audioContext.audioWorklet.addModule(baseUrl+(baseUrl.includes('?')?'&':'?')+'micon-recovery='+Date.now());
+    audioWorkletCdnIndex=i;loaded=true;break;
+   }catch(error){lastError=error;console.warn('MicOn: pemulihan CDN SoundTouch mencoba sumber berikutnya.',error);}
+  }
+  if(!loaded)throw lastError||new Error('CDN pemulihan SoundTouch tidak tersedia.');
+  const replacement=new AudioWorkletNode(audioContext,'soundtouch-processor',{
+   numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],
+   processorOptions:{sampleBufferType:'circular'}
+  });
+  const pitchParam=replacement.parameters.get('pitchSemitones');
+  if(!pitchParam)throw new Error('Parameter pitchSemitones tidak ditemukan setelah pemulihan.');
+  pitchParam.value=pitch;
+  const playbackParam=replacement.parameters.get('playbackRate');
+  if(playbackParam)playbackParam.value=1;
+  try{replacement.port.postMessage({type:'set-stretch-parameters',params:{quickSeek:false,overlapMs:12}});}catch(_){}
+  graph.worklet=replacement;
+  replacement.addEventListener('processorerror',()=>recoverSoundTouchProcessor(target,replacement),{once:true});
+  if(graph.gain){
+   if(graph.mobileWorkletRoute){
+    graph.source.connect(replacement);replacement.connect(graph.gain);
+   }else{
+    graph.source.connect(graph.gain);
+   }
+   graph.gain.connect(graph.limiter||audioContext.destination);
+  }else{
+   graph.source.connect(replacement);replacement.connect(audioContext.destination);
+  }
+  graph.nativeFallback=false;
+  if(target===video){configurePitchControls(true);updatePitchDisplay();}
+  console.info('MicOn: mesin SoundTouch berhasil dipulihkan melalui CDN.');
+ }catch(error){
+  try{graph.source.disconnect();}catch(_){}
+  try{graph.worklet&&graph.worklet.disconnect();}catch(_){}
+  try{if(graph.gain){graph.source.connect(graph.gain);graph.gain.connect(graph.limiter||audioContext.destination);}}
+  catch(_){try{graph.source.connect(audioContext.destination);}catch(__){}}
+  graph.nativeFallback=true;
+  if(target===video){configurePitchControls(false);msg('Mesin transpose gagal dipulihkan. Audio video tetap berjalan dalam mode kompatibilitas.',false);}
+  console.warn('MicOn: pemulihan SoundTouch gagal; audio native diaktifkan.',error);
+ }finally{
+  graph.__recovering=false;
+ }
 }
 
 async function connectVideoToAudioWorklet(target){
@@ -1252,7 +1324,22 @@ async function connectVideoToAudioWorklet(target){
  const isMobile=isMobilePlaybackTarget();
  const resumeTask=audioContext.state==='suspended'?audioContext.resume().catch(()=>{}):Promise.resolve();
  if(!workletModulePromise){
-  workletModulePromise=audioContext.audioWorklet.addModule(AUDIO_WORKLET_URL).catch(error=>{
+  workletModulePromise=(async()=>{
+   let lastError=null;
+   for(let i=audioWorkletCdnIndex;i<AUDIO_WORKLET_URLS.length;i++){
+    const baseUrl=AUDIO_WORKLET_URLS[i];
+    try{
+     const retryUrl=i===0?baseUrl:baseUrl+(baseUrl.includes('?')?'&':'?')+'micon-cdn-retry='+Date.now();
+     await audioContext.audioWorklet.addModule(retryUrl);
+     audioWorkletCdnIndex=i;
+     return true;
+    }catch(loadError){
+     lastError=loadError;
+     console.warn('MicOn: CDN AudioWorklet gagal, mencoba sumber cadangan '+(i+1)+'/'+AUDIO_WORKLET_URLS.length,loadError);
+    }
+   }
+   throw lastError||new Error('Semua CDN SoundTouch tidak dapat dimuat.');
+  })().catch(error=>{
    workletModulePromise=null;
    throw error;
   });
@@ -1266,6 +1353,7 @@ async function connectVideoToAudioWorklet(target){
    numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],
    processorOptions:{sampleBufferType:'circular'}
   });
+  worklet.addEventListener('processorerror',()=>recoverSoundTouchProcessor(target,worklet),{once:true});
   /* Tingkatkan kejernihan saat SoundTouch menggeser nada:
      pencarian overlap dibuat lebih teliti (tanpa quick seek) dan crossfade
      sedikit diperpanjang untuk mengurangi artefak sambungan audio.
